@@ -1,0 +1,44 @@
+# Reference project — not committed
+es-gateway/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.Python
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# uv
+uv.lock
+
+# Data files — volume-mounted in Docker, not committed
+data/
+*.db
+*.duckdb
+*.duckdb.wal
+
+# Environment — use .env.example instead
+.env
+
+# Curve keypair — sensitive, never commit
+*.key
+
+# OS
+.DS_Store
+*.swp
+*.swo
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Build artifacts
+dist/
+build/
+*.egg-info/

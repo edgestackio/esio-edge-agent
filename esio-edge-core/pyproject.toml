@@ -1,0 +1,44 @@
+[project]
+name = "esio-edge-core"
+version = "0.1.0"
+description = "ESIO Edge Core Service"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi[standard]",
+    "uvicorn[standard]",
+    "pydantic",
+    "pydantic-settings",
+    "sqlmodel",
+    "sqlalchemy",
+    "alembic",
+    "aiosqlite",
+    "duckdb",
+    "apscheduler",
+    "python-dotenv",
+    "python-dateutil",
+    "python-slugify",
+    "structlog>=25.5.0",
+    "httpx",
+    "arrow",
+    "asyncer",
+    "greenlet>=3.3.2",
+    "itsdangerous",
+    "python-multipart",
+    "pymodbus>=3.13.0",
+    "paho-mqtt>=2.1.0",
+    "bacpypes3>=0.0.106",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio",
+    "pytest-cov",
+    "ruff",
+    "mypy",
+    "freezegun>=1.5.5",
+    "pytest-env>=1.6.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

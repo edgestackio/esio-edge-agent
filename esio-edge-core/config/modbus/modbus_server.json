@@ -1,0 +1,30 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "port": 5020,
+    "protocol": "TCP",
+    "logLevel": "INFO"
+  },
+  "registers": {
+    "discreteInput": {},
+    "coils": {
+      "0": true
+    },
+    "holdingRegister": {
+      "0":  "0x4291",
+      "1":  "0x0000",
+      "2":  "0x4288",
+      "3":  "0x0000",
+      "4":  "0x428C",
+      "5":  "0x0000",
+      "6":  "0x0001",
+      "7":  "0x4296",
+      "8":  "0x0000",
+      "9":  "0x4234",
+      "10": "0x0000",
+      "11": "0x3DCC",
+      "12": "0xCCCD"
+    },
+    "inputRegister": {}
+  }
+}

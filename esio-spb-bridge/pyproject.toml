@@ -1,0 +1,29 @@
+[project]
+name = "esio-spb-bridge"
+version = "0.1.0"
+description = "ESIO Edge SpB Bridge — bidirectional Sparkplug B MQTT bridge"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi[standard]",
+    "uvicorn[standard]",
+    "pydantic",
+    "pydantic-settings",
+    "python-dotenv",
+    "structlog>=25.5.0",
+    "httpx",
+    "paho-mqtt",
+    "esio-spb-builder",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio",
+    "pytest-cov",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -1,0 +1,79 @@
+version: "3.9"
+
+networks:
+  esio-core:
+    name: esio-core
+    internal: true
+  esio-external:
+    name: esio-external
+
+volumes:
+  sqlite_data:
+  duckdb_data:
+  mosquitto_data:
+
+services:
+
+  esio-edge-core:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: esio-edge-core
+    networks:
+      - esio-core
+    volumes:
+      - sqlite_data:/app/data
+      - duckdb_data:/app/data
+    env_file: .env
+    environment:
+      - APP_DB_URL=sqlite:////app/data/config.db
+      - HISTORIAN_DB_PATH=/app/data/historian.duckdb
+      - RUN_MIGRATIONS=1
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+      - modbus-simulator
+      - bacnet-simulator
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: esio-mosquitto
+    networks:
+      - esio-core
+    volumes:
+      - mosquitto_data:/mosquitto/data
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    ports:
+      - "1883:1883"
+    restart: unless-stopped
+
+  modbus-simulator:
+    image: oitc/modbus-server:latest
+    container_name: esio-modbus-sim
+    networks:
+      - esio-core
+    volumes:
+      - ./config/modbus/modbus_server.json:/app/modbus_server.json:ro
+    environment:
+      - CONFIG_FILE=/app/modbus_server.json
+    ports:
+      - "5020:5020"
+    restart: unless-stopped
+
+  bacnet-simulator:
+    build:
+      context: ./config/bacnet
+      dockerfile: Dockerfile
+    container_name: esio-bacnet-sim
+    networks:
+      - esio-core
+    ports:
+      - "47808:47808/udp"
+    restart: unless-stopped
