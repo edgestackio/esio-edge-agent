@@ -154,7 +154,7 @@ async def run_seed() -> None:
 
             modbus_channel = ChannelEntity(
                 name="HVAC_MODBUS_CH",
-                enabled=True,
+                enabled=False,   # disabled until operator configures real host/port
                 title="HVAC Modbus Channel",
                 processor="modbus_tcp",
                 parameters={
@@ -169,7 +169,7 @@ async def run_seed() -> None:
 
             modbus_source = SourceEntity(
                 name="HVAC_MODBUS_01",
-                enabled=True,
+                enabled=False,   # disabled until channel is enabled
                 title="HVAC Modbus Unit 01",
                 alias="hvac_modbus_1",
                 channel="HVAC_MODBUS_CH",
@@ -200,7 +200,7 @@ async def run_seed() -> None:
 
             bacnet_channel = ChannelEntity(
                 name="BACNET_CH",
-                enabled=True,
+                enabled=False,   # disabled until operator configures real device_address
                 title="BACnet Channel",
                 processor="bacnet",
                 parameters={
@@ -218,7 +218,7 @@ async def run_seed() -> None:
 
             bacnet_source = SourceEntity(
                 name="HVAC_BACNET_01",
-                enabled=True,
+                enabled=False,   # disabled until channel is enabled
                 title="HVAC BACnet Unit 01",
                 alias="hvac_bacnet_1",
                 channel="BACNET_CH",

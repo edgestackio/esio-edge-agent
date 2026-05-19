@@ -62,8 +62,8 @@ def test_retention_sweep(historian_db):
 
     # Insert an old record
     historian_db.conn.execute(
-        "INSERT INTO measurements (source_id, tag_id, tag_name, collected, cooked, quality) "
-        "VALUES ('s1', 't1', 'old_tag', TIMESTAMPTZ '2000-01-01 00:00:00+00', 1.0, 1.0)"
+        "INSERT INTO measurements (source_id, source_name, tag_id, tag_name, collected, cooked, quality) "
+        "VALUES ('s1', 'src-1', 't1', 'old_tag', TIMESTAMPTZ '2000-01-01 00:00:00+00', 1.0, 1.0)"
     )
     deleted = svc.run_retention_sweep()
     assert deleted >= 1

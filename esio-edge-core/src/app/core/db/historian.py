@@ -8,6 +8,7 @@ CREATE_MEASUREMENTS = """
 CREATE TABLE IF NOT EXISTS measurements (
     id          VARCHAR DEFAULT gen_random_uuid(),
     source_id   VARCHAR NOT NULL,
+    source_name VARCHAR NOT NULL,
     tag_id      VARCHAR NOT NULL,
     tag_name    VARCHAR NOT NULL,
     collected   TIMESTAMPTZ NOT NULL,

@@ -71,10 +71,13 @@ class DatabaseManager:
         makes migrations work from any working directory.
         """
         from alembic.config import Config
-        from app.core.helpers.dir_helpers import find_dir
 
-        git_dir = find_dir(os.path.dirname(__file__), '.git')
-        project_root = os.path.dirname(git_dir) if git_dir else os.getcwd()
+        # manager.py lives at src/app/core/db/manager.py
+        # dirname(__file__) = .../esio-edge-core/src/app/core/db
+        # 4 x '..' → .../esio-edge-core  (the project root)
+        project_root = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), '..', '..', '..', '..')
+        )
 
         alembic_cfg = Config(os.path.join(project_root, 'alembic.ini'))
         alembic_cfg.set_main_option('script_location', os.path.join(project_root, 'migrations'))

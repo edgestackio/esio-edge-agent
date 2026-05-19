@@ -7,7 +7,9 @@ from typing import Any, Optional
 from datetime import datetime, timedelta, timezone
 
 from app.core.db.historian import HistorianDB
-from app.core.events import EventBus, SETTINGS_UPDATED
+from app.core.events import (
+    EventBus, SETTINGS_UPDATED, DATA_COLLECTED, WRITE_VERIFIED, ALARM_TRIGGERED,
+)
 from app.core.helpers.logging_helpers import get_logger
 
 log = get_logger(__name__)
@@ -18,7 +20,26 @@ class HistorianService:
         self._db = historian_db
         self._event_bus = event_bus
         self._retention_days = retention_days
+        # Subscribe to all events that produce data to persist
+        event_bus.subscribe(DATA_COLLECTED, self._on_data)
+        event_bus.subscribe(WRITE_VERIFIED, self._on_data)
+        event_bus.subscribe(ALARM_TRIGGERED, self._on_alarm_triggered)
         event_bus.subscribe(SETTINGS_UPDATED, self._on_settings_updated)
+
+    async def _on_data(self, payload: dict) -> None:
+        """Write tag measurements from DATA_COLLECTED or WRITE_VERIFIED."""
+        tags = payload.get("tags", [])
+        if tags:
+            self.write_measurements(tags)
+
+    async def _on_alarm_triggered(self, payload: dict) -> None:
+        """Write alarm events from ALARM_TRIGGERED."""
+        source_id = payload.get("source_id", "")
+        tag_name = payload.get("tag_name", "")
+        alarm_name = payload.get("alarm_name", "")
+        state = payload.get("state", "")
+        if source_id and tag_name and alarm_name and state:
+            self.write_alarm_event(source_id, tag_name, alarm_name, state)
 
     async def _on_settings_updated(self, payload: dict) -> None:
         if "historian_retention_days" in payload.get("changed_keys", []):
@@ -32,18 +53,20 @@ class HistorianService:
         rows = []
         for tag in tags:
             source_id = tag.get("source_id", "")
+            source_name = tag.get("source", tag.get("source_name", ""))
             tag_id = str(tag.get("id", tag.get("key", "")))
             tag_name = tag.get("name", "")
             for m in tag.get("measurements", []):
                 rows.append((
-                    source_id, tag_id, tag_name,
+                    source_id, source_name, tag_id, tag_name,
                     datetime.fromtimestamp(m["collected"] / 1000, tz=timezone.utc),
                     m.get("raw"), m.get("cooked"), m.get("quality"), m.get("text"),
                 ))
         if rows:
             self._db.conn.executemany(
-                "INSERT INTO measurements (source_id, tag_id, tag_name, collected, raw, cooked, quality, text) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO measurements "
+                "(source_id, source_name, tag_id, tag_name, collected, raw, cooked, quality, text) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 rows,
             )
             log.debug("HistorianService wrote measurements", count=len(rows))
@@ -82,7 +105,7 @@ class HistorianService:
         Filters by source_id (which carries the source name/identifier).
         Returns list of dicts with: source_name, tag_name, collected, raw, cooked, quality.
         """
-        conditions = ["source_id = ?"]
+        conditions = ["source_name = ?"]
         params: list = [source_name]
 
         if tag_name:
@@ -93,7 +116,7 @@ class HistorianService:
         params.append(limit)
 
         rows = self._db.conn.execute(
-            f"SELECT source_id, tag_name, epoch_ms(collected), raw, cooked, quality "
+            f"SELECT source_name, tag_name, epoch_ms(collected), raw, cooked, quality "
             f"FROM measurements {where} "
             f"ORDER BY collected DESC LIMIT ?",
             params,

@@ -1,0 +1,164 @@
+version: "3.9"
+
+# ESIO Edge Platform — full stack
+#
+# Networks:
+#   esio-core     — internal, no external routing. All three edge services
+#                   communicate here. Mosquitto and simulators live here too.
+#   esio-external — sidecars use this to reach cloud MQTT and ZMQ proxy.
+#
+# Volumes:
+#   sqlite_data   — esio-edge-core config database (SQLite)
+#   duckdb_data   — esio-edge-core historian (DuckDB)
+#   pending_data  — esio-spb-bridge PendingStore (SQLite FIFO)
+#   reg_data      — esio-edge-registration Curve keypair
+#   mosquitto_data
+
+networks:
+  esio-core:
+    name: esio-core
+    internal: true
+  esio-external:
+    name: esio-external
+
+volumes:
+  sqlite_data:
+  duckdb_data:
+  pending_data:
+  reg_data:
+  mosquitto_data:
+
+services:
+
+  # ── Core service ─────────────────────────────────────────────────────────────
+  esio-edge-core:
+    build:
+      context: ./esio-edge-core
+      dockerfile: Dockerfile
+    container_name: esio-edge-core
+    networks:
+      - esio-core
+    volumes:
+      - sqlite_data:/app/data
+      - duckdb_data:/app/data
+    env_file: .env
+    environment:
+      APP_DB_URL: sqlite:////app/data/config.db
+      HISTORIAN_DB_PATH: /app/data/historian.duckdb
+      RUN_MIGRATIONS: "1"
+      # Sidecar URLs — Docker service names resolve on esio-core network
+      SPB_BRIDGE_URL: http://esio-spb-bridge:8001
+      REGISTRATION_URL: http://esio-edge-registration:8002
+      # Edge MQTT broker for IoT processor
+      SPB_MQTT_HOST: mosquitto
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+    depends_on:
+      mosquitto:
+        condition: service_started
+      modbus-simulator:
+        condition: service_started
+      bacnet-simulator:
+        condition: service_started
+
+  # ── SpB bridge ───────────────────────────────────────────────────────────────
+  esio-spb-bridge:
+    build:
+      context: ./esio-spb-bridge
+      dockerfile: Dockerfile
+    container_name: esio-spb-bridge
+    networks:
+      - esio-core
+      - esio-external
+    volumes:
+      - pending_data:/app/data
+    env_file: .env
+    environment:
+      CORE_URL: http://esio-edge-core:8000
+      PENDING_DB_PATH: /app/data/pending.db
+      # Cloud MQTT — override in .env for real cloud broker
+      # Defaults to local mosquitto for development/testing
+      SPB_MQTT_HOST: mosquitto
+      SPB_MQTT_PORT: "1883"
+      SPB_MQTT_AUTH_STRATEGY: none
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+    depends_on:
+      esio-edge-core:
+        condition: service_healthy
+
+  # ── Registration sidecar ──────────────────────────────────────────────────────
+  esio-edge-registration:
+    build:
+      context: ./esio-edge-registration
+      dockerfile: Dockerfile
+    container_name: esio-edge-registration
+    networks:
+      - esio-core
+      - esio-external
+    volumes:
+      - reg_data:/app/data   # Curve keypair persisted here
+    env_file: .env
+    environment:
+      CORE_URL: http://esio-edge-core:8000
+      BRIDGE_URL: http://esio-spb-bridge:8001
+      CURVE_KEY_PATH: /app/data/curve.key
+      # ZMQ proxy — set in .env for real cloud deployment
+      # ZMQ_PROXY_HOST: <cloud-proxy-ip>
+      # ZMQ_PROXY_PORT: 5555
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8002/api/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+    depends_on:
+      esio-edge-core:
+        condition: service_healthy
+
+  # ── Edge MQTT broker (IoT field devices publish here) ─────────────────────────
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: esio-mosquitto
+    networks:
+      - esio-core
+    volumes:
+      - mosquitto_data:/mosquitto/data
+      - ./esio-edge-core/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    restart: unless-stopped
+
+  # ── Modbus simulator ──────────────────────────────────────────────────────────
+  modbus-simulator:
+    image: oitc/modbus-server:latest
+    container_name: esio-modbus-sim
+    networks:
+      - esio-core
+    volumes:
+      - ./esio-edge-core/config/modbus/modbus_server.json:/app/modbus_server.json:ro
+    environment:
+      CONFIG_FILE: /app/modbus_server.json
+    restart: unless-stopped
+
+  # ── BACnet simulator ──────────────────────────────────────────────────────────
+  bacnet-simulator:
+    build:
+      context: ./esio-edge-core/config/bacnet
+      dockerfile: Dockerfile
+    container_name: esio-bacnet-sim
+    networks:
+      - esio-core
+    restart: unless-stopped

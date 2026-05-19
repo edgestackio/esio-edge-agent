@@ -114,8 +114,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
                     processor=proc,
                     parameters=channel.parameters or {},
                 )
-                processor_list.add(delegate)
-                log.info("Channel opened", channel=channel.name, processor=channel.processor)
+                try:
+                    processor_list.add(delegate)
+                    log.info("Channel opened", channel=channel.name,
+                             processor=channel.processor)
+                except Exception as e:
+                    # A failed channel open must not crash startup — log and skip.
+                    # The channel remains enabled in config; operator can diagnose
+                    # via 'config channel show <name>' and fix the connection params.
+                    log.warning("Channel failed to open — skipping",
+                                channel=channel.name, processor=channel.processor,
+                                error=str(e))
 
     log.info("ProcessorList populated", channels=processor_list.channel_names())
 
