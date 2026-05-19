@@ -7,7 +7,6 @@ Subscribes to: DATA_COLLECTED (conditional on report_on_scan), REPORT_REQUESTED,
 import httpx
 from typing import Optional
 
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 from sqlalchemy.orm import selectinload
 
@@ -20,9 +19,9 @@ log = get_logger(__name__)
 
 
 class ReportService:
-    def __init__(self, event_bus: EventBus, session: AsyncSession):
+    def __init__(self, event_bus: EventBus, db_factory):
         self._event_bus = event_bus
-        self._session = session
+        self._db_factory = db_factory
         self._bridge_url = get_settings().spb_bridge_url
         self._last_reported: dict[str, float] = {}  # tag_key → last cooked value
 
@@ -119,8 +118,9 @@ class ReportService:
             log.warning("Bridge unreachable", error=str(e), source=source_name)
 
     async def _get_source_with_tags(self, source_name: str) -> Optional[SourceEntity]:
-        result = await self._session.execute(
-            select(SourceEntity).where(SourceEntity.name == source_name)
-            .options(selectinload(SourceEntity.tags).selectinload(TagEntity.deadband))
-        )
-        return result.scalars().first()
+        async with self._db_factory.session_factory() as session:
+            result = await session.execute(
+                select(SourceEntity).where(SourceEntity.name == source_name)
+                .options(selectinload(SourceEntity.tags).selectinload(TagEntity.deadband))
+            )
+            return result.scalars().first()

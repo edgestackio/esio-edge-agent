@@ -3,7 +3,6 @@ AlarmService — evaluates alarm conditions on DATA_COLLECTED and WRITE_VERIFIED
 """
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 from sqlalchemy.orm import selectinload
 
@@ -24,9 +23,9 @@ OPERATORS = {
 
 
 class AlarmService:
-    def __init__(self, event_bus: EventBus, session: AsyncSession):
+    def __init__(self, event_bus: EventBus, db_factory):
         self._event_bus = event_bus
-        self._session = session
+        self._db_factory = db_factory
         self._active_alarms: dict[str, bool] = {}  # alarm_id → is_triggered
 
         event_bus.subscribe(DATA_COLLECTED, self._on_data)
@@ -38,12 +37,14 @@ class AlarmService:
         if not source_name or not tags:
             return
 
-        result = await self._session.execute(
-            select(SourceEntity).where(SourceEntity.name == source_name)
-            .options(selectinload(SourceEntity.tags)
-                     .selectinload(TagEntity.alarms))
-        )
-        source = result.scalars().first()
+        async with self._db_factory.session_factory() as session:
+            result = await session.execute(
+                select(SourceEntity).where(SourceEntity.name == source_name)
+                .options(selectinload(SourceEntity.tags)
+                         .selectinload(TagEntity.alarms))
+            )
+            source = result.scalars().first()
+
         if not source:
             return
 

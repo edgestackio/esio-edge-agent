@@ -1,7 +1,20 @@
 """Tests for processor pull endpoint and service method."""
 import pytest
+from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 from app.models.view_models import PullRequest
+
+
+def make_mock_factory(mock_session):
+    """Returns a mock db_factory whose session_factory() yields mock_session."""
+    factory = MagicMock()
+
+    @asynccontextmanager
+    async def _session_ctx():
+        yield mock_session
+
+    factory.session_factory = _session_ctx
+    return factory
 
 
 @pytest.mark.asyncio
@@ -38,7 +51,8 @@ async def test_pull_fires_data_collected():
     mock_plist = MagicMock()
     mock_plist.get.return_value = mock_delegate
 
-    svc = ProcessorService(processor_list=mock_plist, event_bus=bus, session=mock_session)
+    mock_factory = make_mock_factory(mock_session)
+    svc = ProcessorService(processor_list=mock_plist, event_bus=bus, db_factory=mock_factory)
     result = await svc.pull("TEST_SOURCE", save=True)
 
     import asyncio; await asyncio.sleep(0.05)
@@ -58,7 +72,8 @@ async def test_pull_raises_for_missing_source():
             return_value=MagicMock(first=MagicMock(return_value=None))
         ))
     )
-    svc = ProcessorService(processor_list=MagicMock(), event_bus=EventBus(), session=mock_session)
+    mock_factory = make_mock_factory(mock_session)
+    svc = ProcessorService(processor_list=MagicMock(), event_bus=EventBus(), db_factory=mock_factory)
 
     with pytest.raises(ValueError, match="not found"):
         await svc.pull("MISSING_SOURCE")
@@ -83,7 +98,8 @@ async def test_pull_raises_for_no_delegate():
     mock_plist = MagicMock()
     mock_plist.get.return_value = None   # no active delegate
 
-    svc = ProcessorService(processor_list=mock_plist, event_bus=EventBus(), session=mock_session)
+    mock_factory = make_mock_factory(mock_session)
+    svc = ProcessorService(processor_list=mock_plist, event_bus=EventBus(), db_factory=mock_factory)
     with pytest.raises(ValueError, match="No active processor"):
         await svc.pull("S")
 
@@ -115,7 +131,8 @@ async def test_pull_without_save_does_not_write_historian():
     mock_plist = MagicMock()
     mock_plist.get.return_value = mock_delegate
 
-    svc = ProcessorService(processor_list=mock_plist, event_bus=bus, session=mock_session)
+    mock_factory = make_mock_factory(mock_session)
+    svc = ProcessorService(processor_list=mock_plist, event_bus=bus, db_factory=mock_factory)
     result = await svc.pull("S", save=False)
 
     import asyncio; await asyncio.sleep(0.05)
@@ -150,7 +167,8 @@ async def test_pull_with_save_writes_historian():
     mock_plist = MagicMock()
     mock_plist.get.return_value = mock_delegate
 
-    svc = ProcessorService(processor_list=mock_plist, event_bus=bus, session=mock_session)
+    mock_factory = make_mock_factory(mock_session)
+    svc = ProcessorService(processor_list=mock_plist, event_bus=bus, db_factory=mock_factory)
     result = await svc.pull("S2", save=True)
 
     import asyncio; await asyncio.sleep(0.05)

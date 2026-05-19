@@ -126,29 +126,28 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
     log.info("HistorianDB connected", path=s.historian_db_path)
 
     # ── Step 5b: Register EventBus subscribers ────────────────────────────────
-    async with db_factory.session_factory() as session:
-        from app.services.historian_service import HistorianService
-        from app.services.alarm_service import AlarmService
-        from app.services.report_service import ReportService
-        from app.services.birth_notification_service import BirthNotificationService
-        from app.services.processor_service import ProcessorService
-        from app.services.scheduler_service import SchedulerService
+    from app.services.historian_service import HistorianService
+    from app.services.alarm_service import AlarmService
+    from app.services.report_service import ReportService
+    from app.services.birth_notification_service import BirthNotificationService
+    from app.services.processor_service import ProcessorService
+    from app.services.scheduler_service import SchedulerService
 
-        historian_svc = HistorianService(
-            historian_db=historian_db,
-            event_bus=event_bus,
-            retention_days=node_settings.historian_retention_days,
-        )
-        from app.depends import set_historian_service
-        set_historian_service(historian_svc)
-        alarm_svc = AlarmService(event_bus=event_bus, session=session)
-        report_svc = ReportService(event_bus=event_bus, session=session)
-        birth_svc = BirthNotificationService(event_bus=event_bus)
-        processor_svc = ProcessorService(
-            processor_list=processor_list,
-            event_bus=event_bus,
-            session=session,
-        )
+    historian_svc = HistorianService(
+        historian_db=historian_db,
+        event_bus=event_bus,
+        retention_days=node_settings.historian_retention_days,
+    )
+    from app.depends import set_historian_service
+    set_historian_service(historian_svc)
+    alarm_svc = AlarmService(event_bus=event_bus, db_factory=db_factory)
+    report_svc = ReportService(event_bus=event_bus, db_factory=db_factory)
+    birth_svc = BirthNotificationService(event_bus=event_bus)
+    processor_svc = ProcessorService(
+        processor_list=processor_list,
+        event_bus=event_bus,
+        db_factory=db_factory,
+    )
 
     log.info("EventBus subscribers registered")
 

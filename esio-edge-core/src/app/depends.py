@@ -210,11 +210,9 @@ def get_config_service(
     return ConfigService(session=session, event_bus=get_event_bus())
 
 
-def get_processor_service(
-    session: AsyncSession = Depends(get_db_session),
-) -> ProcessorService:
+def get_processor_service() -> ProcessorService:
     return ProcessorService(
         processor_list=get_processor_list(),
         event_bus=get_event_bus(),
-        session=session,
+        db_factory=get_db_session_factory(),
     )
