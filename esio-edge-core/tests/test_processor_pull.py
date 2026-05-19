@@ -39,7 +39,7 @@ async def test_pull_fires_data_collected():
     mock_plist.get.return_value = mock_delegate
 
     svc = ProcessorService(processor_list=mock_plist, event_bus=bus, session=mock_session)
-    result = await svc.pull("TEST_SOURCE")
+    result = await svc.pull("TEST_SOURCE", save=True)
 
     import asyncio; await asyncio.sleep(0.05)
     assert len(published) == 1
@@ -86,3 +86,73 @@ async def test_pull_raises_for_no_delegate():
     svc = ProcessorService(processor_list=mock_plist, event_bus=EventBus(), session=mock_session)
     with pytest.raises(ValueError, match="No active processor"):
         await svc.pull("S")
+
+
+@pytest.mark.asyncio
+async def test_pull_without_save_does_not_write_historian():
+    """pull(save=False) should NOT fire DATA_COLLECTED."""
+    from app.services.processor_service import ProcessorService
+    from app.core.events import EventBus, DATA_COLLECTED
+    from app.models.entity_models import SourceEntity
+
+    bus = EventBus()
+    published = []
+    async def capture(payload): published.append(payload)
+    bus.subscribe(DATA_COLLECTED, capture)
+
+    source = MagicMock(spec=SourceEntity)
+    source.id = "src-1"; source.name = "S"; source.channel = "CH"
+    source.enabled = True; source.tags = []
+
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(
+        return_value=MagicMock(scalars=MagicMock(
+            return_value=MagicMock(first=MagicMock(return_value=source))
+        ))
+    )
+    mock_delegate = MagicMock()
+    mock_delegate.processor.read = MagicMock(return_value=[])
+    mock_plist = MagicMock()
+    mock_plist.get.return_value = mock_delegate
+
+    svc = ProcessorService(processor_list=mock_plist, event_bus=bus, session=mock_session)
+    result = await svc.pull("S", save=False)
+
+    import asyncio; await asyncio.sleep(0.05)
+    assert published == [], "DATA_COLLECTED should not fire when save=False"
+    assert result["saved"] is False
+
+
+@pytest.mark.asyncio
+async def test_pull_with_save_writes_historian():
+    """pull(save=True) MUST fire DATA_COLLECTED."""
+    from app.services.processor_service import ProcessorService
+    from app.core.events import EventBus, DATA_COLLECTED
+    from app.models.entity_models import SourceEntity
+
+    bus = EventBus()
+    published = []
+    async def capture(payload): published.append(payload)
+    bus.subscribe(DATA_COLLECTED, capture)
+
+    source = MagicMock(spec=SourceEntity)
+    source.id = "src-2"; source.name = "S2"; source.channel = "CH"
+    source.enabled = True; source.tags = []
+
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(
+        return_value=MagicMock(scalars=MagicMock(
+            return_value=MagicMock(first=MagicMock(return_value=source))
+        ))
+    )
+    mock_delegate = MagicMock()
+    mock_delegate.processor.read = MagicMock(return_value=[])
+    mock_plist = MagicMock()
+    mock_plist.get.return_value = mock_delegate
+
+    svc = ProcessorService(processor_list=mock_plist, event_bus=bus, session=mock_session)
+    result = await svc.pull("S2", save=True)
+
+    import asyncio; await asyncio.sleep(0.05)
+    assert len(published) == 1
+    assert result["saved"] is True

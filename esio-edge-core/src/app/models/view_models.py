@@ -336,6 +336,7 @@ class ProcessorWriteResponse(BaseModel):
 
 class PullRequest(BaseModel):
     source: str
+    save: bool = False   # when True: fires DATA_COLLECTED → historian + alarm evaluation
 
 class TagMeasurement(BaseModel):
     raw: Optional[Any] = None

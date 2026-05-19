@@ -28,7 +28,7 @@ async def pull_source(
     Returns the raw measurements.
     """
     try:
-        result = await service.pull(request.source)
+        result = await service.pull(request.source, save=request.save)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -61,6 +61,6 @@ async def pull_source(
         channel=result.get("channel"),
         tag_count=len(tags_out),
         measurement_count=total_measurements,
-        written_to_historian=True,
+        written_to_historian=result.get("saved", False),
         tags=tags_out,
     )

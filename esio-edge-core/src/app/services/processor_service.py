@@ -114,11 +114,11 @@ class ProcessorService:
 
         return ProcessorWriteResponse(tags=all_tags, errors=errors)
 
-    async def pull(self, source_name: str) -> dict:
+    async def pull(self, source_name: str, save: bool = False) -> dict:
         """
-        Immediately read all tags for a source, fire DATA_COLLECTED,
-        and return the raw tag results.
+        Immediately read all tags for a source and return the raw tag results.
         Called from POST /api/v1/processor/pull.
+        Only fires DATA_COLLECTED (historian + alarm evaluation) when save=True.
         """
         from sqlalchemy.orm import selectinload
         result = await self._session.execute(
@@ -147,18 +147,20 @@ class ProcessorService:
             log.error("Pull read failed", source=source_name, error=str(e))
             raise
 
-        await self._event_bus.publish(DATA_COLLECTED, {
-            "source_id": source.id,
-            "source_name": source.name,
-            "channel": source.channel,
-            "tags": tags,
-        })
+        if save:
+            await self._event_bus.publish(DATA_COLLECTED, {
+                "source_id": source.id,
+                "source_name": source.name,
+                "channel": source.channel,
+                "tags": tags,
+            })
 
         return {
             "source_id": source.id,
             "source_name": source.name,
             "channel": source.channel,
             "tags": tags,
+            "saved": save,
         }
 
     def _build_tag_dicts(self, source: SourceEntity) -> list:
