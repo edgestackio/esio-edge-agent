@@ -95,7 +95,18 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
 
     async with db_factory.session_factory() as session:
         from sqlmodel import select
-        from app.models.entity_models import ChannelEntity
+        from app.models.entity_models import ChannelEntity, DriverEntity, ProtocolEntity
+
+        # Load all drivers and protocols into lookup dicts for parameter merging.
+        # Merge order (each layer overrides the previous):
+        #   driver.parameters → protocol.parameters → channel.parameters
+        driver_params: dict[str, dict] = {}
+        for d in (await session.execute(select(DriverEntity))).scalars().all():
+            driver_params[d.name] = d.parameters or {}
+
+        protocol_params: dict[str, dict] = {}
+        for p in (await session.execute(select(ProtocolEntity))).scalars().all():
+            protocol_params[p.name] = p.parameters or {}
 
         result = await session.execute(
             select(ChannelEntity).where(ChannelEntity.enabled == True)
@@ -105,14 +116,29 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
         for channel in enabled_channels:
             if not channel.processor:
                 continue
-            proc = processor_factory.create(channel.processor, channel.parameters or {})
+
+            # Build merged parameters: driver → protocol → channel (channel wins)
+            merged: dict = {}
+            if channel.driver:
+                merged.update(driver_params.get(channel.driver, {}))
+            if channel.protocol:
+                merged.update(protocol_params.get(channel.protocol, {}))
+            merged.update(channel.parameters or {})
+
+            if merged != (channel.parameters or {}):
+                log.info("Channel params merged",
+                         channel=channel.name,
+                         driver=channel.driver,
+                         protocol=channel.protocol)
+
+            proc = processor_factory.create(channel.processor, merged)
             if proc:
                 from app.core.drivers.processors.processor_list import ProcessorDelegate
                 delegate = ProcessorDelegate(
                     channel_name=channel.name,
                     processor_type=channel.processor,
                     processor=proc,
-                    parameters=channel.parameters or {},
+                    parameters=merged,
                 )
                 try:
                     processor_list.add(delegate)
