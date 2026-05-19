@@ -222,6 +222,7 @@ class ConfigService:
 
     async def create_prototype(self, model: PrototypeModel) -> PrototypeResponse:
         entity = PrototypeEntity(**model.model_dump())
+        entity.tags = []  # initialize relationship — prevents async lazy-load on return
         self._session.add(entity)
         await self._session.flush()
         await self._event_bus.publish(METADATA_UPDATED, {"entity_type": "prototype", "action": "created", "entity_id": entity.id})
@@ -274,6 +275,7 @@ class ConfigService:
 
     async def create_source(self, model: SourceModel) -> SourceResponse:
         entity = SourceEntity(**model.model_dump())
+        entity.tags = []  # initialize relationship — prevents async lazy-load on return
         self._session.add(entity)
         await self._session.flush()
         await self._event_bus.publish(METADATA_UPDATED, {"entity_type": "source", "action": "created", "entity_id": entity.id})
@@ -322,6 +324,8 @@ class ConfigService:
         if not source:
             return None
         entity = TagEntity(**model.model_dump(), source_id=source.id)
+        entity.alarms = []   # initialize relationships — prevents async lazy-load on return
+        entity.deadband = None
         self._session.add(entity)
         await self._session.flush()
         entity.spb_alias = entity.id  # id IS the spb_alias

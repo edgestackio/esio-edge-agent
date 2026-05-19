@@ -136,6 +136,23 @@ services:
       esio-edge-core:
         condition: service_healthy
 
+  # ── Edge CLI (interactive prompt via docker exec) ────────────────────────────
+  esio-edge-cli:
+    build:
+      context: ./esio-edge-cli
+      dockerfile: Dockerfile
+    container_name: esio-edge-cli
+    networks:
+      - esio-core         # same network as core — uses internal service hostnames
+    environment:
+      CORE_URL: http://esio-edge-core:8000   # internal hostname, no host port needed
+    stdin_open: true      # keep stdin open for docker exec -it
+    tty: true             # allocate a PTY for prompt_toolkit to work
+    restart: unless-stopped
+    depends_on:
+      esio-edge-core:
+        condition: service_healthy
+
   # ── Edge MQTT broker (IoT field devices publish here) ─────────────────────────
   mosquitto:
     image: eclipse-mosquitto:2
@@ -145,6 +162,8 @@ services:
     volumes:
       - mosquitto_data:/mosquitto/data
       - ./esio-edge-core/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    # Port 1883 NOT exposed to host — use 'docker exec esio-mosquitto mosquitto_pub ...' for IoT tests
+    # Uncomment if host port 1883 is free: ports: ["1883:1883"]
     restart: unless-stopped
 
   # ── Modbus simulator ──────────────────────────────────────────────────────────
@@ -157,6 +176,8 @@ services:
       - ./esio-edge-core/config/modbus/modbus_server.json:/app/modbus_server.json:ro
     environment:
       CONFIG_FILE: /app/modbus_server.json
+    ports:
+      - "5020:5020"    # exposed for direct Modbus testing from host
     restart: unless-stopped
 
   # ── BACnet simulator ──────────────────────────────────────────────────────────
