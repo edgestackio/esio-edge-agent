@@ -28,14 +28,15 @@ COPY --from=builder /app/.venv /app/.venv
 # Create necessary directories
 RUN mkdir -p /esio_edge_core/app \
     && mkdir -p /esio_edge_core/migrations \
-    && mkdir -p /data
+    && mkdir -p /esio_edge_core/scripts \
+    && mkdir -p /app/data
 
 # Copy application files
-COPY src/main.py /esio_edge_core
-COPY src/app/ /esio_edge_core/app
-COPY alembic.ini /esio_edge_core
-COPY migrations/ /esio_edge_core/migrations
-COPY scripts/ /esio_edge_core/scripts
+COPY src/main.py /esio_edge_core/
+COPY src/app/ /esio_edge_core/app/
+COPY alembic.ini /esio_edge_core/
+COPY migrations/ /esio_edge_core/migrations/
+COPY src/scripts/ /esio_edge_core/scripts/
 
 WORKDIR /esio_edge_core
 

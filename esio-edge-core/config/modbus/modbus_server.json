@@ -3,9 +3,17 @@
     "host": "0.0.0.0",
     "port": 5020,
     "protocol": "TCP",
-    "logLevel": "INFO"
+    "logging": {
+      "logLevel": "INFO",
+      "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    },
+    "tlsParams": {
+      "certificate": null,
+      "privateKey": null
+    }
   },
   "registers": {
+    "initializeUndefinedRegisters": true,
     "discreteInput": {},
     "coils": {
       "0": true

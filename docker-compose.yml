@@ -17,15 +17,15 @@ version: "3.9"
 networks:
   esio-core:
     name: esio-core
-    internal: true
+    # Note: internal: true omitted for macOS Docker Desktop compatibility (ports not accessible from host on internal networks).
+    # For production deployments on Linux hosts, re-add internal: true for network isolation.
   esio-external:
     name: esio-external
 
 volumes:
-  sqlite_data:
-  duckdb_data:
-  pending_data:
-  reg_data:
+  core_data:      # esio-edge-core: SQLite config + DuckDB historian share one volume
+  pending_data:   # esio-spb-bridge PendingStore
+  reg_data:       # esio-edge-registration Curve keypair
   mosquitto_data:
 
 services:
@@ -39,18 +39,20 @@ services:
     networks:
       - esio-core
     volumes:
-      - sqlite_data:/app/data
-      - duckdb_data:/app/data
+      - core_data:/app/data
     env_file: .env
     environment:
       APP_DB_URL: sqlite:////app/data/config.db
       HISTORIAN_DB_PATH: /app/data/historian.duckdb
       RUN_MIGRATIONS: "1"
+      RUN_SEED: "1"            # seed HVAC demo data on first boot
       # Sidecar URLs — Docker service names resolve on esio-core network
       SPB_BRIDGE_URL: http://esio-spb-bridge:8001
       REGISTRATION_URL: http://esio-edge-registration:8002
       # Edge MQTT broker for IoT processor
       SPB_MQTT_HOST: mosquitto
+    ports:
+      - "8800:8000"    # esio-edge-core (8800+: edge service range)
     healthcheck:
       test: ["CMD", "python", "-c",
              "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
@@ -87,6 +89,8 @@ services:
       SPB_MQTT_HOST: mosquitto
       SPB_MQTT_PORT: "1883"
       SPB_MQTT_AUTH_STRATEGY: none
+    ports:
+      - "8801:8001"    # esio-spb-bridge
     healthcheck:
       test: ["CMD", "python", "-c",
              "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/v1/health')"]
@@ -118,6 +122,8 @@ services:
       # ZMQ proxy — set in .env for real cloud deployment
       # ZMQ_PROXY_HOST: <cloud-proxy-ip>
       # ZMQ_PROXY_PORT: 5555
+    ports:
+      - "8802:8002"    # esio-edge-registration
     healthcheck:
       test: ["CMD", "python", "-c",
              "import urllib.request; urllib.request.urlopen('http://localhost:8002/api/v1/health')"]

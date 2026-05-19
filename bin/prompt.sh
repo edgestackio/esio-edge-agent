@@ -3,9 +3,12 @@
 # prompt.sh — Edge CLI interactive prompt
 #
 # Usage:
-#   bin/prompt.sh                                  # connects to http://localhost:8000
-#   bin/prompt.sh --url http://192.168.1.10:8000   # custom core URL
-#   CORE_URL=http://localhost:8080 bin/prompt.sh   # via env var
+#   bin/prompt.sh                                  # connects to http://localhost:8800 (docker-compose default)
+#   bin/prompt.sh --url http://192.168.1.10:8800   # custom core URL
+#   CORE_URL=http://localhost:8800 bin/prompt.sh   # via env var
+#
+# Edge service ports: 8800 (core), 8801 (spb-bridge), 8802 (registration)
+# Ports 8800+ are reserved for edge services to avoid conflicts with cloud services.
 #
 # Requires: uv (installed with the edge environment)
 # ─────────────────────────────────────────────────────────────────────────────

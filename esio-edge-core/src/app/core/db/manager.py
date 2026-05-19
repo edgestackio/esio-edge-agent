@@ -72,12 +72,21 @@ class DatabaseManager:
         """
         from alembic.config import Config
 
-        # manager.py lives at src/app/core/db/manager.py
-        # dirname(__file__) = .../esio-edge-core/src/app/core/db
-        # 4 x '..' → .../esio-edge-core  (the project root)
-        project_root = os.path.abspath(
-            os.path.join(os.path.dirname(__file__), '..', '..', '..', '..')
-        )
+        # Find project root by locating alembic.ini — works in both local dev
+        # (src/app/core/db/manager.py) and Docker (app/core/db/manager.py).
+        project_root = os.environ.get("ESIO_PROJECT_ROOT", "")
+        if not project_root:
+            current = os.path.dirname(os.path.abspath(__file__))
+            for _ in range(8):
+                if os.path.exists(os.path.join(current, "alembic.ini")):
+                    project_root = current
+                    break
+                parent = os.path.dirname(current)
+                if parent == current:
+                    break
+                current = parent
+        if not project_root:
+            project_root = os.getcwd()
 
         alembic_cfg = Config(os.path.join(project_root, 'alembic.ini'))
         alembic_cfg.set_main_option('script_location', os.path.join(project_root, 'migrations'))

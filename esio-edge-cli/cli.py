@@ -119,7 +119,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--url", "-u",
-        default=os.getenv("CORE_URL", "http://localhost:8000"),
+        default=os.getenv("CORE_URL", "http://localhost:8800"),
         help="esio-edge-core URL (default: $CORE_URL or http://localhost:8000)",
     )
     args = parser.parse_args()
