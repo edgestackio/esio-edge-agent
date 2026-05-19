@@ -12,6 +12,7 @@ Key changes from 2.x:
 import time
 import struct
 import collections
+from dataclasses import dataclass, field as dc_field
 from typing import Optional
 
 from pymodbus.client import ModbusTcpClient, ModbusSerialClient
@@ -50,6 +51,44 @@ _DEFAULT_TYPE = (ModbusTcpClient.DATATYPE.UINT16, 1)
 
 def _get_type(type_str: Optional[str]) -> tuple:
     return _TYPE_MAP.get((type_str or "").lower(), _DEFAULT_TYPE)
+
+
+@dataclass
+class _ReadItem:
+    """One tag prepared for a Modbus read, with its resolved address and type info."""
+    tag: dict
+    address: int
+    reg_count: int
+    data_type: object   # ModbusTcpClient.DATATYPE member
+    variable_length: bool = False   # True for string/bits types
+
+
+def _group_into_batches(items: list) -> list[list]:
+    """
+    Group _ReadItem list (pre-sorted by address ascending) into contiguous batches.
+
+    Strict mode: only items where item.address == prev.address + prev.reg_count
+    are placed in the same batch. Any gap starts a new batch.
+
+    Returns a list of batches, each batch is a list[_ReadItem].
+    """
+    if not items:
+        return []
+
+    batches: list[list] = []
+    current: list = [items[0]]
+    next_expected: int = items[0].address + items[0].reg_count
+
+    for item in items[1:]:
+        if item.address == next_expected:
+            current.append(item)
+        else:
+            batches.append(current)
+            current = [item]
+        next_expected = item.address + item.reg_count
+
+    batches.append(current)
+    return batches
 
 
 def _coerce_write_value(value, data_type) -> float | int | str:
@@ -97,6 +136,11 @@ class ModbusProcessor(Processor):
 
     def read(self, tags: list) -> list:
         now_ms = int(time.time() * 1000)
+
+        # ── Phase 1: classify tags ────────────────────────────────────────────
+        batchable: list[_ReadItem] = []
+        solo: list[_ReadItem] = []
+
         for tag in tags:
             tag["errors"] = []
             tag["measurements"] = []
@@ -108,30 +152,96 @@ class ModbusProcessor(Processor):
 
             try:
                 address = int(tag.get("address", 0))
-                data_type, reg_count = _get_type(tag.get("type"))
-                count = reg_count if reg_count > 0 else int(self._parameters.get("string_count", 4))
+            except (ValueError, TypeError):
+                tag["errors"].append(f'Invalid address: {tag.get("address")!r}')
+                continue
 
+            data_type, reg_count = _get_type(tag.get("type"))
+
+            if reg_count == 0:
+                # Variable-length (string/bits): use configured count, read solo
+                reg_count = int(self._parameters.get("string_count", 4))
+                solo.append(_ReadItem(tag=tag, address=address,
+                                      reg_count=reg_count, data_type=data_type,
+                                      variable_length=True))
+            else:
+                batchable.append(_ReadItem(tag=tag, address=address,
+                                           reg_count=reg_count, data_type=data_type))
+
+        # ── Phase 2: sort and batch ───────────────────────────────────────────
+        batchable.sort(key=lambda x: x.address)
+        batches = _group_into_batches(batchable)
+
+        log.debug("Modbus read plan",
+                  batches=len(batches),
+                  batch_sizes=[len(b) for b in batches],
+                  solo=len(solo))
+
+        # ── Phase 3: execute batch reads ──────────────────────────────────────
+        for batch in batches:
+            batch_start = batch[0].address
+            batch_count = batch[-1].address + batch[-1].reg_count - batch_start
+
+            try:
                 result = self._client.read_holding_registers(
-                    address, count=count, device_id=self._device_id
+                    batch_start, count=batch_count, device_id=self._device_id
+                )
+            except Exception as e:
+                for item in batch:
+                    item.tag["errors"].append(f"Modbus exception: {e}")
+                log.warning("Modbus batch read exception",
+                            start=batch_start, count=batch_count, error=str(e))
+                continue
+
+            if result.isError():
+                for item in batch:
+                    item.tag["errors"].append(f"Modbus read error: {result}")
+                log.warning("Modbus batch read error",
+                            start=batch_start, count=batch_count, error=str(result))
+                continue
+
+            # Decode each tag from the batch result using register slicing
+            for item in batch:
+                offset = item.address - batch_start
+                reg_slice = result.registers[offset: offset + item.reg_count]
+                try:
+                    value = ModbusTcpClient.convert_from_registers(
+                        reg_slice, item.data_type, word_order=self._word_order
+                    )
+                    item.tag["measurements"].append({
+                        "raw": value,
+                        "cooked": value,
+                        "collected": now_ms,
+                        "quality": 1.0,
+                        "text": None,
+                    })
+                except Exception as e:
+                    item.tag["errors"].append(f"Decode error: {e}")
+                    log.warning("Modbus decode error", tag=item.tag.get("name"), error=str(e))
+
+        # ── Phase 4: solo reads (variable-length types) ───────────────────────
+        for item in solo:
+            try:
+                result = self._client.read_holding_registers(
+                    item.address, count=item.reg_count, device_id=self._device_id
                 )
                 if result.isError():
-                    tag["errors"].append(f"Modbus read error: {result}")
+                    item.tag["errors"].append(f"Modbus read error: {result}")
                     continue
-
                 value = ModbusTcpClient.convert_from_registers(
-                    result.registers, data_type, word_order=self._word_order
+                    result.registers, item.data_type, word_order=self._word_order
                 )
-                tag["measurements"].append({
+                item.tag["measurements"].append({
                     "raw": value,
                     "cooked": value,
                     "collected": now_ms,
                     "quality": 1.0,
                     "text": None,
                 })
-
             except Exception as e:
-                log.warning("Modbus read exception", tag=tag.get("name"), error=str(e))
-                tag["errors"].append(str(e))
+                item.tag["errors"].append(f"Modbus exception: {e}")
+                log.warning("Modbus solo read exception",
+                            tag=item.tag.get("name"), error=str(e))
 
         return tags
 
