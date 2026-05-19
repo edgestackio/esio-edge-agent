@@ -51,8 +51,9 @@ services:
       REGISTRATION_URL: http://esio-edge-registration:8002
       # Edge MQTT broker for IoT processor
       SPB_MQTT_HOST: mosquitto
-    ports:
-      - "8800:8000"    # esio-edge-core (8800+: edge service range)
+    # No host port — core is only accessible from within the esio-core Docker network.
+    # Access via: bin/prompt.sh (docker exec into esio-edge-cli on the same network)
+    # For direct host access during development: temporarily add "8800:8000" to ports.
     healthcheck:
       test: ["CMD", "python", "-c",
              "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
