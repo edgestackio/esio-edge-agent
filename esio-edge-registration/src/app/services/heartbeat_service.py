@@ -3,6 +3,7 @@ HeartbeatService — sends periodic health reports to the cloud via ZMQ.
 """
 import threading
 import httpx
+from datetime import datetime, timezone
 from typing import Callable, Optional
 from app.core.helpers.logging_helpers import get_logger
 
@@ -21,6 +22,7 @@ class HeartbeatService:
         self._interval = interval_seconds
         self._running = False
         self._thread: Optional[threading.Thread] = None
+        self._last_heartbeat_at: Optional[datetime] = None
 
     def start(self) -> None:
         self._running = True
@@ -50,4 +52,11 @@ class HeartbeatService:
             health = {"status": "unreachable"}
 
         self._send("heartbeat", "services/registration/heartbeat", {"health": health})
+        self._last_heartbeat_at = datetime.now(tz=timezone.utc)
         log.debug("HeartbeatService sent heartbeat", status=health.get("status", "unknown"))
+
+    def last_heartbeat_seconds_ago(self) -> Optional[int]:
+        if not self._last_heartbeat_at:
+            return None
+        delta = datetime.now(tz=timezone.utc) - self._last_heartbeat_at
+        return int(delta.total_seconds())

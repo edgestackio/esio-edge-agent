@@ -51,6 +51,8 @@ ROUTES = {
     ("config", "settings",      "set"):    ("PATCH",  "/api/v1/settings"),
     # device
     ("device", None,            "status"): ("GET",    "/api/v1/health"),
+    # cloud
+    ("cloud", None,             "status"): ("GET",    "/api/v1/cloud/status"),
     # processor
     ("processor", None,         "pull"):   ("POST",   "/api/v1/processor/pull"),
     ("processor", None,         "write"):  ("POST",   "/api/v1/processor/write"),

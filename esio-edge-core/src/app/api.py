@@ -55,6 +55,7 @@ from app.routes.config_routes import router as config_router
 from app.routes.birth_routes import router as birth_router
 from app.routes.processor_routes import router as processor_router
 from app.routes.historian_routes import router as historian_router
+from app.routes.cloud_routes import router as cloud_router
 
 from app.core.helpers.logging_helpers import get_logger
 log = get_logger(__name__)
@@ -281,6 +282,7 @@ def create_app() -> FastAPI:
     app.include_router(birth_router, prefix="/api/v1", tags=["SpB Birth"])
     app.include_router(processor_router, prefix="/api/v1", tags=["Processor"])
     app.include_router(historian_router, prefix="/api/v1", tags=["Historian"])
+    app.include_router(cloud_router, prefix="/api/v1", tags=["Cloud"])
 
     return app
 

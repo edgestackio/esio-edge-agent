@@ -25,6 +25,10 @@ def get_registration_service() -> RegistrationService:
     if not _registration_service: raise RuntimeError("RegistrationService not initialized")
     return _registration_service
 
+def get_heartbeat_service() -> HeartbeatService:
+    if not _heartbeat_service: raise RuntimeError("HeartbeatService not initialized")
+    return _heartbeat_service
+
 def get_health_service() -> HealthService:
     zmq_connected = _zmq_client.is_connected if _zmq_client else False
     state = _registration_service.state if _registration_service else "unregistered"

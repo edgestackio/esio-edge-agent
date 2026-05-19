@@ -21,6 +21,7 @@ from app.depends import (
 from app.routes.health_routes import router as health_router
 from app.routes.publish_routes import router as publish_router
 from app.routes.settings_routes import router as settings_router
+from app.routes.cloud_routes import router as cloud_router
 from app.core.helpers.logging_helpers import get_logger
 
 log = get_logger(__name__)
@@ -92,6 +93,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router, prefix="/api/v1", tags=["System"])
     app.include_router(publish_router, prefix="/api/v1", tags=["Bridge"])
     app.include_router(settings_router, prefix="/api/v1", tags=["Settings"])
+    app.include_router(cloud_router, prefix="/api/v1", tags=["Cloud"])
     return app
 
 

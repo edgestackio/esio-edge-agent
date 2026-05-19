@@ -1,7 +1,7 @@
 """
 Rich-based output formatter for esio-edge-cli.
 """
-from typing import Any
+from typing import Any, Optional
 from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
@@ -56,6 +56,11 @@ def print_result(cmd: dict, result: dict) -> None:
     # ── Device status ────────────────────────────────────────────────────────
     if domain == "device":
         _print_device(data)
+        return
+
+    # ── Cloud status ──────────────────────────────────────────────────────────
+    if domain == "cloud" and action == "status":
+        _print_cloud_status(data)
         return
 
     # ── Generic ──────────────────────────────────────────────────────────────
@@ -148,6 +153,71 @@ def _print_device(data: dict) -> None:
     for k, v in data.items():
         t.add_row(str(k), str(v))
     console.print(t)
+
+
+def _fmt_age(seconds: Optional[int]) -> str:
+    if seconds is None:
+        return "—"
+    if seconds < 60:
+        return f"{seconds}s ago"
+    if seconds < 3600:
+        return f"{seconds // 60}m {seconds % 60}s ago"
+    h = seconds // 3600
+    m = (seconds % 3600) // 60
+    return f"{h}h {m}m ago"
+
+
+def _print_cloud_status(data: dict) -> None:
+    dp = data.get("data_plane", {})
+    cp = data.get("control_plane", {})
+
+    # ── Data plane ────────────────────────────────────────────────────────────
+    console.print("\n  [bold]DATA PLANE[/bold]  (SpB / MQTT)")
+    console.print("  " + "─" * 52)
+
+    if dp.get("error"):
+        console.print(f"  [red]✗ esio-spb-bridge unreachable:[/red] {dp['error']}")
+    else:
+        connected = dp.get("mqtt_connected", False)
+        icon = "[green]✓[/green]" if connected else "[red]✗[/red]"
+        state = "connected" if connected else "disconnected"
+        console.print(f"  MQTT broker     {icon} {state}")
+
+        count = dp.get("pending_count", 0)
+        if count == 0:
+            console.print(f"  Pending msgs    [green]0[/green]  — data flowing normally")
+        else:
+            console.print(f"  Pending msgs    [yellow]{count}[/yellow]")
+            for msg_type, n in sorted(dp.get("pending_by_type", {}).items()):
+                console.print(f"    {msg_type:<12} {n}")
+            age = dp.get("oldest_pending_age_seconds")
+            age_str = _fmt_age(age)
+            console.print(f"  Oldest msg      {age_str}")
+            if not connected:
+                console.print(f"  [dim]→ Will replay FIFO when MQTT reconnects[/dim]")
+
+    # ── Control plane ─────────────────────────────────────────────────────────
+    console.print("\n  [bold]CONTROL PLANE[/bold]  (ZMQ / Registration)")
+    console.print("  " + "─" * 52)
+
+    if cp.get("error"):
+        console.print(f"  [red]✗ esio-edge-registration unreachable:[/red] {cp['error']}")
+    else:
+        connected = cp.get("zmq_connected", False)
+        icon = "[green]✓[/green]" if connected else "[red]✗[/red]"
+        state = "connected" if connected else "disconnected"
+        console.print(f"  ZMQ proxy       {icon} {state}")
+
+        reg_state = cp.get("registration_state", "unregistered")
+        state_color = "green" if reg_state == "claimed" else \
+                      "yellow" if reg_state in ("registered", "pending") else "red"
+        console.print(f"  Registration    [{state_color}]{reg_state}[/{state_color}]")
+
+        hb = cp.get("last_heartbeat_seconds_ago")
+        hb_str = _fmt_age(hb) if hb is not None else "never"
+        console.print(f"  Last heartbeat  {hb_str}")
+
+    console.print()
 
 
 def _print_list(items: list) -> None:

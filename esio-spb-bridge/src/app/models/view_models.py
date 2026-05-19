@@ -2,6 +2,7 @@ from typing import Optional, List, Dict, Any
 from pydantic import BaseModel
 
 
+
 class PublishPayload(BaseModel):
     source_id: str
     source_name: str
@@ -22,3 +23,10 @@ class Health(BaseModel):
     version: str = "0.1.0"
     pending_count: int = 0
     mqtt_connected: bool = False
+
+
+class SpbCloudStatus(BaseModel):
+    mqtt_connected: bool = False
+    pending_count: int = 0
+    pending_by_type: Dict[str, int] = {}
+    oldest_pending_age_seconds: Optional[int] = None

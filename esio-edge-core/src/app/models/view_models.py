@@ -376,3 +376,23 @@ class HistorianQueryResponse(BaseModel):
     limit: int
     count: int
     entries: List[HistorianEntry] = []
+
+
+# ── Cloud status ──────────────────────────────────────────────────────────────
+
+class DataPlaneStatus(BaseModel):
+    mqtt_connected: bool = False
+    pending_count: int = 0
+    pending_by_type: Dict[str, int] = {}
+    oldest_pending_age_seconds: Optional[int] = None
+    error: Optional[str] = None
+
+class ControlPlaneStatus(BaseModel):
+    zmq_connected: bool = False
+    registration_state: str = "unregistered"
+    last_heartbeat_seconds_ago: Optional[int] = None
+    error: Optional[str] = None
+
+class CloudStatus(BaseModel):
+    data_plane: DataPlaneStatus = DataPlaneStatus()
+    control_plane: ControlPlaneStatus = ControlPlaneStatus()

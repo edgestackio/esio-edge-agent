@@ -109,3 +109,31 @@ class PendingStore:
     def clear(self) -> None:
         self._conn.execute("DELETE FROM pending_messages")
         self._conn.commit()
+
+    def get_cloud_status(self) -> dict:
+        """Return pending message summary for cloud status reporting."""
+        from datetime import datetime, timezone
+        rows = self._conn.execute(
+            "SELECT msg_type, COUNT(*) as cnt, MIN(created_at) as oldest "
+            "FROM pending_messages GROUP BY msg_type ORDER BY msg_type"
+        ).fetchall()
+
+        total = sum(r[1] for r in rows)
+        by_type = {r[0]: r[1] for r in rows}
+
+        oldest_str = min((r[2] for r in rows if r[2]), default=None)
+        oldest_age_seconds = None
+        if oldest_str:
+            try:
+                oldest_dt = datetime.fromisoformat(oldest_str.replace("Z", "+00:00"))
+                oldest_age_seconds = int(
+                    (datetime.now(tz=timezone.utc) - oldest_dt).total_seconds()
+                )
+            except Exception:
+                pass
+
+        return {
+            "pending_count": total,
+            "pending_by_type": by_type,
+            "oldest_pending_age_seconds": oldest_age_seconds,
+        }

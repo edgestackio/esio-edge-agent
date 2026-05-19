@@ -15,7 +15,7 @@ Syntax:
 from typing import Optional
 
 
-DOMAINS = ["config", "processor", "historian", "device", "help", "exit"]
+DOMAINS = ["config", "processor", "historian", "device", "cloud", "help", "exit"]
 CONFIG_RESOURCES = ["driver", "protocol", "channel", "source", "tag",
                     "prototype", "processor-type", "settings", "alarm", "deadband"]
 ACTIONS = ["list", "show", "define", "remove", "set", "pull", "write", "status"]
@@ -45,6 +45,7 @@ HELP_TEXT = {
   device status                                 Health and processor status
 
 [yellow]Other:[/yellow]
+  cloud status                          Cloud connectivity + pending data
   help [config|processor|historian|device]      Show help for a domain
   exit  |  quit                                  Exit the CLI
 
@@ -103,6 +104,35 @@ HELP_TEXT = {
 [bold cyan]device commands[/bold cyan]
 
   device status    Current health, active processors, pending historian entries""",
+
+    "cloud": """\
+[bold cyan]cloud commands[/bold cyan]
+
+  cloud status     Show cloud connectivity and pending outbound data
+
+  [yellow]Output covers two planes:[/yellow]
+    Data plane    — MQTT connection to cloud broker, SpB messages pending
+    Control plane — ZMQ connection to cloud proxy, registration state""",
+
+    "cloud.status": """\
+[bold cyan]cloud status[/bold cyan]
+
+  Shows the state of both cloud communication channels:
+
+  DATA PLANE (SpB/MQTT)
+    mqtt_connected       Is the edge connected to the cloud MQTT broker?
+    pending_count        SpB messages queued but not yet published
+    pending_by_type      Breakdown by message type (NBIRTH, DBIRTH, DDATA, ...)
+    oldest_pending_age   How long the oldest message has been waiting
+
+  CONTROL PLANE (ZMQ)
+    zmq_connected        Is the edge connected to the cloud ZMQ proxy?
+    registration_state   unregistered | pending | registered | claimed
+    last_heartbeat       Seconds since last heartbeat was sent to proxy
+
+  [yellow]Examples:[/yellow]
+    cloud status
+    cloud status -?""",
 
     # ── Resource-level help (config <resource> -?) ────────────────────────────
 
@@ -382,6 +412,19 @@ def parse(line: str) -> Optional[dict]:
         if _is_help_request(tokens[1:]):
             return {"type": "help", "topic": "device"}
         return {"type": "http", "domain": "device", "action": tokens[1].lower(), "args": {}}
+
+    # ── cloud ─────────────────────────────────────────────────────────────────
+    if cmd == "cloud" and len(tokens) >= 2:
+        action = tokens[1].lower()
+        if action in _HELP_FLAGS:
+            return {"type": "help", "topic": "cloud"}
+        if _is_help_request(tokens[2:]):
+            sub = f"cloud.{action}"
+            return {"type": "help", "topic": sub if sub in HELP_TEXT else "cloud"}
+        return {"type": "http", "domain": "cloud", "resource": None,
+                "action": action, "args": {}}
+    if cmd == "cloud":
+        return {"type": "help", "topic": "cloud"}
 
     # ── processor ─────────────────────────────────────────────────────────────
     if cmd == "processor" and len(tokens) >= 2:
