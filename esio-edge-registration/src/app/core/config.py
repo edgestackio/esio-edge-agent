@@ -39,10 +39,12 @@ class Settings(BaseSettings):
     # Heartbeat interval in seconds
     heartbeat_interval: int = 30
 
-    # Firmware/software info sent in REGISTER message
-    firmware_version: str = "1.0.0"
-    software_version: str = "0.1.0"
-    platform: str = "linux"
+    # Firmware/software info sent in REGISTER message to the cloud proxy.
+    # OEM sets these via env vars at build time — they identify what is running
+    # on the edge hardware and are visible to the cloud during commissioning.
+    firmware_version: str = "1.0.0"   # FIRMWARE_VERSION — OEM firmware version
+    software_version: str = "1.0.0"   # SOFTWARE_VERSION — edge software version
+    platform: str = "Edge"            # PLATFORM         — OEM platform identifier
 
 
 def get_settings() -> Settings:
