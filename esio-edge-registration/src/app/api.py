@@ -27,6 +27,7 @@ from app.depends import (
 from app.routes.health_routes import router as health_router
 from app.routes.settings_routes import router as settings_router
 from app.routes.cloud_routes import router as cloud_router
+from app.routes.internal_routes import router as internal_router
 from app.core.helpers.logging_helpers import get_logger
 
 log = get_logger(__name__)
@@ -70,6 +71,20 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
     keypair = curve_keys.load_or_generate()
     log.info("Curve keypair ready", public_key=keypair.public_key_b64[:20] + "...")
 
+    # Mirror the public key into NodeSettings so esio-edge-core (and the cloud
+    # terminal) can always read the device's permanent hardware identity.
+    # This is idempotent — the key is stable across restarts.
+    try:
+        import httpx as _httpx
+        _httpx.patch(
+            f"{s.core_url}/api/v1/settings",
+            json={"curve_public_key": keypair.public_key_b64},
+            timeout=10,
+        )
+        log.info("Curve public key stored in NodeSettings")
+    except Exception as e:
+        log.warning("Could not store curve_public_key in NodeSettings", error=str(e))
+
     # ── Step 2: Services ──────────────────────────────────────────────────────
     reg_svc = RegistrationService(
         core_url=s.core_url,
@@ -78,6 +93,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
         firmware_version=s.firmware_version,
         software_version=s.software_version,
         platform=s.platform,
+        public_key_b64=keypair.public_key_b64,
     )
     set_registration_service(reg_svc)
 
@@ -123,6 +139,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router, prefix="/api/v1", tags=["System"])
     app.include_router(settings_router, prefix="/api/v1", tags=["Settings"])
     app.include_router(cloud_router, prefix="/api/v1", tags=["Cloud"])
+    app.include_router(internal_router, prefix="/api/v1", tags=["Internal"])
     return app
 
 

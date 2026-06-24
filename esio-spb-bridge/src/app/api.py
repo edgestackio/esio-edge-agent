@@ -42,15 +42,21 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
     group_id = s.spb_group_id
 
     try:
-        resp = httpx.get(f"{s.core_url}/api/v1/settings", timeout=5)
+        # Use the internal full-settings endpoint to get MQTT credentials including
+        # password. The public /api/v1/settings endpoint omits the password for
+        # external callers; this endpoint is Docker-internal only.
+        resp = httpx.get(f"{s.core_url}/api/v1/internal/settings/full", timeout=5)
         if resp.status_code == 200:
             core_settings = resp.json()
             mqtt_host = core_settings.get("spb_mqtt_host", mqtt_host)
             mqtt_port = core_settings.get("spb_mqtt_port", mqtt_port)
             auth_strategy = core_settings.get("spb_mqtt_auth_strategy", auth_strategy)
             username = core_settings.get("spb_mqtt_username", username)
+            password = core_settings.get("spb_mqtt_password", password)
             node_id = core_settings.get("spb_node_id") or node_id
-            log.info("Settings fetched from esio-edge-core", mqtt_host=mqtt_host)
+            group_id = core_settings.get("spb_group_id") or group_id
+            log.info("Settings fetched from esio-edge-core", mqtt_host=mqtt_host,
+                     spb_group_id=group_id, auth_strategy=auth_strategy)
     except Exception as e:
         log.warning("Could not fetch settings from esio-edge-core — using env defaults", error=str(e))
 

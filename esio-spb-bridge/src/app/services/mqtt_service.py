@@ -54,8 +54,19 @@ class MQTTService:
         self._client.on_disconnect = self._on_disconnect
         self._client.on_message = self._on_message
 
-        if self._auth_strategy == "username_password" and self._username:
+        # Credentials — always username/password regardless of tier.
+        # Both freemium (shared EMQX) and dedicated (tenant EMQX) use the same
+        # credential mechanism; what differs is the endpoint and whether TLS is active.
+        if self._username:
             self._client.username_pw_set(self._username, self._password)
+
+        # TLS — enabled when auth_strategy is "tls" (production, NLB port 8883).
+        # NLB handles TLS termination; the client enables TLS but does NOT present
+        # a client certificate (no mutual TLS). System CA bundle is used to verify
+        # the server certificate. In dev (auth_strategy="username_password") TLS is off.
+        if self._auth_strategy == "tls":
+            self._client.tls_set()   # uses system CA bundle to verify server cert
+            log.info("MQTTService TLS enabled (NLB endpoint)", port=self._mqtt_port)
 
         # Set NDEATH as last will
         ndeath_topic, ndeath_payload = self._builder.ndeath()
@@ -63,7 +74,8 @@ class MQTTService:
 
         self._client.connect_async(self._mqtt_host, self._mqtt_port, keepalive=60)
         self._client.loop_start()
-        log.info("MQTTService started", host=self._mqtt_host, port=self._mqtt_port)
+        log.info("MQTTService started", host=self._mqtt_host, port=self._mqtt_port,
+                 auth_strategy=self._auth_strategy)
 
     def stop(self) -> None:
         if self._client:
@@ -81,7 +93,8 @@ class MQTTService:
         self._mqtt_port = port
         self._auth_strategy = auth_strategy
         self._username = username
-        self._password = password
+        if password is not None:
+            self._password = password  # keep existing password when not explicitly provided
         self.start()
         log.info("MQTTService reconnected", host=host, port=port)
 
@@ -103,25 +116,54 @@ class MQTTService:
         threading.Thread(target=self._on_connect_sequence, daemon=True).start()
 
     def _on_connect_sequence(self) -> None:
+        """Publish NBIRTH then DBIRTH for every source, then drain PendingStore.
+
+        SpB protocol requires: NBIRTH → DBIRTH (all devices) → DDATA/NDATA.
+        If NBIRTH fetch fails we do NOT drain — draining DDATA without a prior NBIRTH
+        is a protocol violation; the cloud would discard the orphaned messages.
+        """
+        from app.core.spb.spb_builder import _build_metrics
+        from esio_spb_builder import NBirthPacket, DBirthPacket, MetricDefinition, MetricDataType
+
         try:
             resp = httpx.get(f"{self._core_url}/api/v1/birth/node", timeout=10)
-            if resp.status_code == 200:
-                data = resp.json()
-                sources = data.get("sources", [])
-                from app.core.spb.spb_builder import _build_metrics
-                from esio_spb_builder import NBirthPacket, MetricDefinition, MetricDataType
-                all_metrics = []
-                for source in sources:
-                    all_metrics.extend(_build_metrics(source.get("tags", [])))
-                if not all_metrics:
-                    all_metrics = [MetricDefinition(name="Node Control/Rebirth", alias=0,
-                                                    data_type=MetricDataType.Boolean, value=False)]
-                packet = NBirthPacket(group=self._builder.group_id,
-                                      node=self._builder.node_id, metrics=all_metrics)
-                self._client.publish(packet.topic, packet.serialize(), qos=1)
-                log.info("NBIRTH published on connect")
+            resp.raise_for_status()
+            data = resp.json()
+            sources = data.get("sources", [])
+
+            # ── NBIRTH — node birth with all metrics ──────────────────────────
+            all_metrics = []
+            for source in sources:
+                all_metrics.extend(_build_metrics(source.get("tags", [])))
+            if not all_metrics:
+                all_metrics = [MetricDefinition(name="Node Control/Rebirth", alias=0,
+                                                data_type=MetricDataType.Boolean, value=False)]
+            nbirth = NBirthPacket(group=self._builder.group_id,
+                                  node=self._builder.node_id, metrics=all_metrics)
+            self._client.publish(nbirth.topic, nbirth.serialize(), qos=1)
+            log.info("NBIRTH published on connect")
+
+            # ── DBIRTH — one per configured source/device ─────────────────────
+            for source in sources:
+                try:
+                    device_metrics = _build_metrics(source.get("tags", []))
+                    if not device_metrics:
+                        continue
+                    dbirth = DBirthPacket(
+                        group=self._builder.group_id,
+                        node=self._builder.node_id,
+                        device=source["name"],
+                        metrics=device_metrics,
+                    )
+                    self._client.publish(dbirth.topic, dbirth.serialize(), qos=1)
+                    log.info("DBIRTH published", device=source["name"])
+                except Exception as e:
+                    log.error("DBIRTH publish failed", device=source.get("name"), error=str(e))
+
         except Exception as e:
-            log.warning("NBIRTH fetch failed on connect", error=str(e))
+            log.error("NBIRTH fetch failed on connect — PendingStore drain skipped "
+                      "to avoid protocol violation (DDATA without NBIRTH)", error=str(e))
+            return  # do NOT drain without NBIRTH
 
         self._drain()
 

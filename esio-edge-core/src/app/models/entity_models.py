@@ -31,7 +31,10 @@ class NodeSettings(SQLModel, table=True):
     zmq_proxy_host: str = Field(default="localhost")
     zmq_proxy_port: int = Field(default=5555)
 
-    # SpB node identity (group_id is static SPB_GROUP_ID env var — NOT stored here)
+    # SpB identity
+    # spb_group_id: bootstrapped from SPB_GROUP_ID env var; updated via CONFIG_UPDATE
+    #   when the cloud assigns the device to a specific tenant.org group.
+    spb_group_id: str = Field(default="Default")
     spb_node_id: Optional[str] = Field(default=None)
 
     # Historian

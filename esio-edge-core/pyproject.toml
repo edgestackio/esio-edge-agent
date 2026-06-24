@@ -13,6 +13,7 @@ dependencies = [
     "alembic",
     "aiosqlite",
     "duckdb",
+    "pytz",
     "apscheduler",
     "python-dotenv",
     "python-dateutil",

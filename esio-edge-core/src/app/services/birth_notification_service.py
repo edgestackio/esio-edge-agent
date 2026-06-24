@@ -32,13 +32,27 @@ class BirthNotificationService:
     async def _post_device_birth(self, identifier: str) -> None:
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                await client.post(f"{self._bridge_url}/api/v1/birth/device/{identifier}")
+                resp = await client.post(f"{self._bridge_url}/api/v1/birth/device/{identifier}")
+                if resp.status_code not in (200, 202):
+                    log.error("Birth notification rejected by bridge",
+                              identifier=identifier, status=resp.status_code,
+                              response=resp.text[:200])
+        except httpx.RequestError as e:
+            log.error("Birth notification failed: bridge unreachable",
+                      identifier=identifier, error=str(e))
         except Exception as e:
-            log.warning("Birth notification failed", identifier=identifier, error=str(e))
+            log.error("Birth notification failed", identifier=identifier, error=str(e))
 
     async def _post_device_death(self, identifier: str) -> None:
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                await client.post(f"{self._bridge_url}/api/v1/death/device/{identifier}")
+                resp = await client.post(f"{self._bridge_url}/api/v1/death/device/{identifier}")
+                if resp.status_code not in (200, 202):
+                    log.error("Death notification rejected by bridge",
+                              identifier=identifier, status=resp.status_code,
+                              response=resp.text[:200])
+        except httpx.RequestError as e:
+            log.error("Death notification failed: bridge unreachable",
+                      identifier=identifier, error=str(e))
         except Exception as e:
-            log.warning("Death notification failed", identifier=identifier, error=str(e))
+            log.error("Death notification failed", identifier=identifier, error=str(e))

@@ -13,6 +13,6 @@ async def cloud_status(
     return RegistrationCloudStatus(
         zmq_connected=zmq.is_connected,
         registration_state=reg.state,
-        broker_key=None,   # not exposed for security; state is sufficient
+        broker_key=reg.broker_key,
         last_heartbeat_seconds_ago=hb.last_heartbeat_seconds_ago(),
     )

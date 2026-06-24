@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is the **esio-edge-environment** — a monorepo workspace for building, publishing, and deploying software that runs on the edge. The workspace contains multiple independent project repos that together form a complete edge data collection and reporting platform.
+This is **esio-edge-agent** — an open-source monorepo for the EdgeStack edge software. It collects industrial device data via Modbus, BACnet, and MQTT, buffers it locally, and publishes SparkPlug B payloads to a cloud MQTT broker.
 
 **Reference project** (do not modify, do not commit): `es-gateway/` — a complete, tested edge gateway that is the authoritative reference for all architecture and patterns. It is in `.gitignore`.
 
@@ -19,7 +19,7 @@ This is the **esio-edge-environment** — a monorepo workspace for building, pub
 ## Planned Repo Structure
 
 ```
-esio-edge-environment/
+esio-edge-agent/
 ├── es-gateway/              # REFERENCE ONLY — .gitignored
 ├── esio-edge-core/          # Primary edge service (FastAPI)
 ├── esio-edge-registration/  # Sidecar 1: ZMQ control plane (config, CLI, registration)

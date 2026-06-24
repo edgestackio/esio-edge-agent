@@ -136,6 +136,8 @@ class SpBBuilder:
         return None
 
     def ncmd_topic(self) -> str:
+        # esio-spb-builder lowercases group_id in all packet topic constructions;
+        # subscribe topics must match to avoid EMQX ACL denials.
         return f"spBv1.0/{self.group_id.lower()}/NCMD/{self.node_id}"
 
     def dcmd_topic_prefix(self) -> str:

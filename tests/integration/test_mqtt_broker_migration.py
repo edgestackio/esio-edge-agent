@@ -10,7 +10,7 @@ This test is fully self-contained:
 
 Prerequisites:
   1. Full platform stack running:   docker compose up -d           (~/Development/esio)
-  2. Edge stack running:            docker compose up -d           (~/Development/esio-edge-environment)
+  2. Edge stack running:            docker compose up -d           (~/Development/esio-edge-agent)
   3. Test EMQX containers running:  docker compose -f docker-compose.test-mqtt.yml up -d
                                     (~/Development/esio — ports 1985/19084)
   4. Environment variables:

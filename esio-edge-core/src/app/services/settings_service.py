@@ -41,6 +41,7 @@ class SettingsService:
             zmq_proxy_host=s.zmq_proxy_host,
             zmq_proxy_port=s.zmq_proxy_port,
             historian_retention_days=s.historian_retention_days,
+            spb_group_id=s.spb_group_id,
         )
         self._session.add(settings)
         await self._session.flush()
@@ -75,3 +76,25 @@ class SettingsService:
     async def get_entity(self) -> Optional[NodeSettings]:
         result = await self._session.execute(select(NodeSettings).where(NodeSettings.id == 1))
         return result.scalars().first()
+
+    async def reset_commissioning(self) -> None:
+        """Clear all cloud-assigned commissioning fields, returning to factory state.
+
+        Does NOT modify operator-configured settings (MQTT host/port/auth, ZMQ proxy,
+        historian retention). Only erases device identity and registration state.
+        """
+        result = await self._session.execute(select(NodeSettings).where(NodeSettings.id == 1))
+        entity = result.scalars().first()
+        if not entity:
+            return
+
+        entity.curve_public_key = ""
+        entity.broker_key = None
+        entity.spb_node_id = None
+        entity.unit_id = None
+        entity.registration_state = "unregistered"
+        entity.registered_at = None
+        entity.claimed_at = None
+        await self._session.flush()
+        await self._event_bus.publish(SETTINGS_UPDATED, {"changed_keys": ["registration_state"]})
+        log.info("NodeSettings commissioning fields cleared")

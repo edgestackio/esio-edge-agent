@@ -112,10 +112,16 @@ class ReportService:
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
                 resp = await client.post(f"{self._bridge_url}/api/v1/publish", json=payload)
-                if resp.status_code != 200:
-                    log.warning("Bridge publish failed", status=resp.status_code, source=source_name)
+                if resp.status_code not in (200, 202):
+                    log.error("Bridge publish rejected — measurements dropped",
+                              status=resp.status_code, source=source_name,
+                              response=resp.text[:200])
+        except httpx.RequestError as e:
+            log.error("Bridge unreachable — measurements dropped",
+                      error=str(e), source=source_name)
         except Exception as e:
-            log.warning("Bridge unreachable", error=str(e), source=source_name)
+            log.error("Bridge publish failed — measurements dropped",
+                      error=str(e), source=source_name)
 
     async def _get_source_with_tags(self, source_name: str) -> Optional[SourceEntity]:
         async with self._db_factory.session_factory() as session:

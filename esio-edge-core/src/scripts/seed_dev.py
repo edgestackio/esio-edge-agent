@@ -127,7 +127,7 @@ async def run_seed() -> None:
                 title="HVAC Unit 01",
                 alias="hvac_1",
                 channel="HVAC_MOCK_CH",
-                parameters={"report_on_scan": False, "scan_rate": 5000, "report_rate": 60000},
+                parameters={"report_on_scan": True, "scan_rate": 5000, "report_rate": 60000},
             )
             session.add(source)
             await session.flush()
@@ -173,7 +173,7 @@ async def run_seed() -> None:
                 title="HVAC Modbus Unit 01",
                 alias="hvac_modbus_1",
                 channel="HVAC_MODBUS_CH",
-                parameters={"report_on_scan": False, "scan_rate": 5000, "report_rate": 60000},
+                parameters={"report_on_scan": True, "scan_rate": 5000, "report_rate": 60000},
             )
             session.add(modbus_source)
             await session.flush()
@@ -222,7 +222,7 @@ async def run_seed() -> None:
                 title="HVAC BACnet Unit 01",
                 alias="hvac_bacnet_1",
                 channel="BACNET_CH",
-                parameters={"report_on_scan": False, "scan_rate": 5000, "report_rate": 60000},
+                parameters={"report_on_scan": True, "scan_rate": 5000, "report_rate": 60000},
             )
             session.add(bacnet_source)
             await session.flush()

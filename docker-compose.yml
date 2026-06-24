@@ -120,9 +120,9 @@ services:
       CORE_URL: http://esio-edge-core:8000
       BRIDGE_URL: http://esio-spb-bridge:8001
       CURVE_KEY_PATH: /app/data/curve.key
-      # ZMQ proxy — set in .env for real cloud deployment
-      # ZMQ_PROXY_HOST: <cloud-proxy-ip>
-      # ZMQ_PROXY_PORT: 5555
+      # ZMQ proxy — host.docker.internal reaches the host machine from inside Docker (macOS/Windows)
+      ZMQ_PROXY_HOST: host.docker.internal
+      ZMQ_PROXY_PORT: "5555"
     ports:
       - "8802:8002"    # esio-edge-registration
     healthcheck:

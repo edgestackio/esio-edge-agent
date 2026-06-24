@@ -49,6 +49,7 @@ class NodeSettingsResponse(BaseModel):
     spb_mqtt_tls_client_cert: Optional[str] = None
     zmq_proxy_host: str
     zmq_proxy_port: int
+    spb_group_id: str = "Default"
     spb_node_id: Optional[str] = None
     historian_retention_days: int
     curve_public_key: str
@@ -60,6 +61,7 @@ class NodeSettingsResponse(BaseModel):
 
 
 class NodeSettingsUpdate(BaseModel):
+    # Operator-configurable fields
     spb_mqtt_host: Optional[str] = None
     spb_mqtt_port: Optional[int] = None
     spb_mqtt_auth_strategy: Optional[str] = None
@@ -71,6 +73,13 @@ class NodeSettingsUpdate(BaseModel):
     zmq_proxy_host: Optional[str] = None
     zmq_proxy_port: Optional[int] = None
     historian_retention_days: Optional[int] = None
+    # Commissioning fields — set by esio-edge-registration via REGISTER_ACK / CONFIG_UPDATE
+    curve_public_key: Optional[str] = None
+    broker_key: Optional[str] = None
+    spb_group_id: Optional[str] = None
+    spb_node_id: Optional[str] = None
+    unit_id: Optional[str] = None
+    registration_state: Optional[str] = None
 
 
 # ── Driver ───────────────────────────────────────────────────────────────────
