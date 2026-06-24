@@ -6,6 +6,7 @@ Ready-to-use configurations for common industrial edge scenarios.
 |---|---|---|
 | [hvac-demo](hvac-demo/) | Modbus TCP, BACnet/IP | HVAC unit monitoring — ships with the repo's built-in simulators |
 | [modbus-plc](modbus-plc/) | Modbus TCP | Connecting a real or simulated Modbus PLC — temperature and pressure tags |
+| [custom-processor](custom-processor/) | HTTP, WebSocket | How to write your own processor — pull and push/buffer patterns explained |
 | [custom-backend](custom-backend/) | — | Minimal Python skeleton for implementing your own cloud backend |
 
 ## Running an example
